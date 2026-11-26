@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import acceptsClaimsContract from '../../contracts/accepts-claims.contract.ts';
 import actioSprintsPathContract from '../../contracts/actio-sprints-path.contract.ts';
 import admitCloudflareRequestContract from '../../contracts/admit-cloudflare-request.contract.ts';
+import admitsGlabGuestContract from '../../contracts/admits-glab-guest.contract.ts';
 import admitMethodContract from '../../contracts/admit-method.contract.ts';
 import admitWebRequestContract from '../../contracts/admit-web-request.contract.ts';
 import applyOutcomeContract from '../../contracts/apply-outcome.contract.ts';
@@ -55,6 +56,7 @@ import { buildWebAccess } from '../../src/adapters/config/web-access.ts';
 import { admitMethod } from '../../src/adapters/http/access-level.ts';
 import { acceptsClaims } from '../../src/adapters/http/cloudflare-access-claims.ts';
 import { admitCloudflareRequest } from '../../src/adapters/http/cloudflare-access-guard.ts';
+import { admitsGlabGuest } from '../../src/adapters/http/glab-bypass-guard.ts';
 import type { AccessTokenVerifier } from '../../src/adapters/http/cloudflare-access-verifier.ts';
 import { toExecutiveSummary } from '../../src/adapters/http/export/summary-json.ts';
 import { describeHealth } from '../../src/adapters/http/health.ts';
@@ -256,6 +258,27 @@ describe('contract predicates hold for the rules', () => {
     assert.equal(typeof admitWebRequestContract.post(undefined, { host: 'other.example.test', origin: 'https://br.example.test' }, access), 'string');
   });
 
+  it('C-50 GLab bypass guest', () => {
+    const access = buildWebAccess(4370, '.example.test', undefined, 'https://br.example.test');
+    const pub = { host: 'br.example.test', 'cf-ray': 'x' };
+    const cases: ReadonlyArray<readonly [boolean, string, string, Record<string, string>]> = [
+      [true, 'GET', '/glab', pub],
+      [true, 'HEAD', '/glab/projects/Cr', pub],
+      [false, 'GET', '/glab', pub],
+      [true, 'POST', '/glab', pub],
+      [true, 'GET', '/glabx', pub],
+      [true, 'GET', '/projects/Cr', pub],
+      [true, 'GET', '/glab', { ...pub, 'cf-access-jwt-assertion': '' }],
+      [true, 'GET', '/glab', { host: '127.0.0.1:4370' }],
+    ];
+    for (const [enabled, method, path, headers] of cases) {
+      assert.equal(admitsGlabGuestContract.post(admitsGlabGuest(enabled, method, path, headers, access), enabled, method, path, headers, access), true, `${method} ${path}`);
+    }
+    assert.equal(typeof admitsGlabGuestContract.post(true, true, 'POST', '/glab', pub, access), 'string');
+    assert.equal(typeof admitsGlabGuestContract.post(true, true, 'GET', '/api/cross-sprints', pub, access), 'string');
+    assert.equal(typeof admitsGlabGuestContract.post(false, true, 'GET', '/glab', pub, access), 'string');
+  });
+
   it('C-13 health and C-14 config', () => {
     const env = { BREVIARIUM_DATA_DIR: 'E:/data', BREVIARIUM_HOST: '127.0.0.1', BREVIARIUM_PORT: '4370', CONCORDIA_URL: 'http://127.0.0.1:11111' };
     const config = loadConfig(env);
@@ -270,7 +293,10 @@ describe('contract predicates hold for the rules', () => {
     assert.equal(typeof describeHealthContract.post(exposing, config), 'string');
     const published = loadConfig({ ...env, BREVIARIUM_PUBLIC_URL: 'https://br.example.test', BREVIARIUM_CF_ACCESS_TEAM_DOMAIN: TEAM, BREVIARIUM_CF_ACCESS_AUD: AUD });
     assert.equal(describeHealthContract.post(describeHealth(published, NOW), published), true);
-    assert.equal(typeof describeHealthContract.post({ ...describeHealth(published, NOW), access: { cloudflareAccess: 'not_connected' } }, published), 'string');
+    assert.equal(typeof describeHealthContract.post({ ...describeHealth(published, NOW), access: { cloudflareAccess: 'not_connected', glabBypass: 'disabled' } }, published), 'string');
+    const bypassed = loadConfig({ ...env, BREVIARIUM_GLAB_BYPASS_SPRINT: 'GLab' });
+    assert.equal(describeHealthContract.post(describeHealth(bypassed, NOW), bypassed), true);
+    assert.equal(typeof describeHealthContract.post({ ...describeHealth(bypassed, NOW), access: { cloudflareAccess: 'not_connected', glabBypass: 'disabled' } }, bypassed), 'string');
     assert.equal(typeof describeHealthContract.post({ ...describeHealth(published, NOW), startedAt: AUD }, published), 'string');
   });
 

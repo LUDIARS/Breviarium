@@ -6,7 +6,8 @@ import { fail, ok, type Result } from '../../shared/result.ts';
 import type { Clock } from '../../shared/runtime.ts';
 import { usableData } from '../../snapshots/domain/snapshot-rules.ts';
 import type { SnapshotStore } from '../../snapshots/ports.ts';
-import { buildCrossSprintBoard, type CrossSprintBoard } from '../domain/cross-sprint-board.ts';
+import { buildCrossSprintBoard, type CrossSprintBoard, type RelatedInput } from '../domain/cross-sprint-board.ts';
+import { buildPublicCrossSprintBoard, type PublicCrossSprintBoard } from '../domain/public-cross-sprint-board.ts';
 import { findCrossSprint, planCrossSprint, planCrossSprintUpdate } from '../domain/cross-sprint-rules.ts';
 import type { CrossSprint, CrossSprintDraft, CrossSprintPatch } from '../domain/model.ts';
 import type { CrossSprintStore } from '../ports.ts';
@@ -47,19 +48,30 @@ export async function removeCrossSprint(deps: CrossSprintDeps, code: string): Pr
   return ok({ code: found.code });
 }
 
-/** The cross-project sprint board, from the related projects' cached `actio` snapshots. */
-export async function loadCrossSprintBoard(deps: CrossSprintDeps, code: string): Promise<Result<CrossSprintBoard>> {
-  const found = await getCrossSprint(deps, code);
-  if (!found.ok) return found;
+/** Each related code with its register entry and cached `actio` snapshot. */
+async function relatedInputs(deps: CrossSprintDeps, crossSprint: CrossSprint): Promise<RelatedInput[]> {
   const projects = await deps.projects.list();
-  const related = await Promise.all(
-    found.value.related.map(async (relatedCode) => {
+  return Promise.all(
+    crossSprint.related.map(async (relatedCode) => {
       const project = findProject(projects, relatedCode);
       const actio = project ? (usableData(await deps.snapshots.get(project.code, 'actio')) as ActioEvidence | null) : null;
       return { code: relatedCode, project, actio };
     }),
   );
-  return ok(buildCrossSprintBoard(found.value, related));
+}
+
+/** The cross-project sprint board, from the related projects' cached `actio` snapshots. */
+export async function loadCrossSprintBoard(deps: CrossSprintDeps, code: string): Promise<Result<CrossSprintBoard>> {
+  const found = await getCrossSprint(deps, code);
+  if (!found.ok) return found;
+  return ok(buildCrossSprintBoard(found.value, await relatedInputs(deps, found.value)));
+}
+
+/** The GLab bypass board: the `public` related projects and their shares, with the team's own sprint facts. */
+export async function loadPublicCrossSprintBoard(deps: CrossSprintDeps, code: string): Promise<Result<PublicCrossSprintBoard>> {
+  const found = await getCrossSprint(deps, code);
+  if (!found.ok) return found;
+  return ok(buildPublicCrossSprintBoard(found.value, await relatedInputs(deps, found.value)));
 }
 
 /** Boards of every cross-project sprint, for the list page. */

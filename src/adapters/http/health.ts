@@ -27,7 +27,8 @@ export interface HealthReport {
     readonly revisorCli: CapabilityState;
   };
   readonly refresh: { readonly periodic: 'disabled' | 'enabled'; readonly intervalSec: number };
-  readonly access: { readonly cloudflareAccess: CapabilityState };
+  /** `glabBypass`: whether `/glab` answers without an Access JWT (the cross-sprint code is not included). */
+  readonly access: { readonly cloudflareAccess: CapabilityState; readonly glabBypass: 'enabled' | 'disabled' };
 }
 
 const state = (value: string | undefined): CapabilityState => (value ? 'configured' : 'not_connected');
@@ -49,7 +50,7 @@ export function describeHealth(config: BreviariumConfig, startedAt: string): Hea
       revisorCli: state(config.revisorCliPath),
     },
     refresh: { periodic: config.refreshIntervalSec > 0 ? 'enabled' : 'disabled', intervalSec: config.refreshIntervalSec },
-    access: { cloudflareAccess: config.cloudflareAccess ? 'configured' : 'not_connected' },
+    access: { cloudflareAccess: config.cloudflareAccess ? 'configured' : 'not_connected', glabBypass: config.glabBypass ? 'enabled' : 'disabled' },
   };
 }
 

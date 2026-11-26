@@ -40,18 +40,25 @@ function send(res: ServerResponse, response: HttpResponse): void {
  * Access → access level) runs before the body is read or any route is matched. The caller
  * owns the returned server and is responsible for `listen` and `close`.
  */
-export function createNodeServer(router: Router, access: WebAccess, verifier: AccessTokenVerifier | undefined, onError: (error: unknown) => void): Server {
+export function createNodeServer(
+  router: Router,
+  access: WebAccess,
+  verifier: AccessTokenVerifier | undefined,
+  onError: (error: unknown) => void,
+  glabBypass = false,
+): Server {
   return createServer((req: IncomingMessage, res: ServerResponse) => {
     void (async () => {
       try {
         const headers = toHeaders(req);
         const method = req.method ?? 'GET';
-        const admission = await admitRequest(method, headers, { access, verifier, onError });
+        // The entrance judges the same normalised pathname the router matches (dot segments resolved).
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        const admission = await admitRequest(method, headers, { access, verifier, onError, glabBypass }, url.pathname);
         if ('refusal' in admission) {
           send(res, admission.refusal);
           return;
         }
-        const url = new URL(req.url ?? '/', 'http://localhost');
         const request: HttpRequest = {
           method,
           path: url.pathname,

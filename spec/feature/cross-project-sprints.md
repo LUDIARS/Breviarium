@@ -66,6 +66,11 @@ CrossSprint = { code, name, actioTeamId, related: string[], registeredAt, update
 
 読み取り専用なので閲覧者にも同じ内容を出す (フォームは無い)。登録・編集は API で行う。
 
+GLab の横断スプリントは、Access なしの暫定閲覧経路 `/glab` からも見られる (既定は無効。
+[web-entrance「GLab 公開」](web-entrance.md#glab-bypass))。そこで見えるのは `related` のうち `classification = public` の
+プロジェクトだけで、件数も public の持ち分だけを数える (`buildPublicCrossSprintBoard`)。**`related` と区分の変更は公開範囲の変更になる**。
+CountryRoad (`Crd`) は LUDIARS のループテスト用のため `related` に入れない。
+
 ## 不変条件
 
 - **キャッシュだけを読む (BR-UX-3)**: 横断スプリントの画面・API は登録と `actio` スナップショットだけを読む。Actio へは行かない

@@ -4,6 +4,7 @@ import { registerProjectApi } from './api/project-api.ts';
 import { registerSnapshotApi } from './api/snapshot-api.ts';
 import type { AppDeps } from './app-deps.ts';
 import { registerCrossSprintPageRoutes } from './cross-sprint-page-routes.ts';
+import { registerGlabBypassRoutes } from './glab-bypass-routes.ts';
 import { registerPageRoutes } from './page-routes.ts';
 import { registerPlaytestRoutes } from './playtest-routes.ts';
 import { Router } from './router.ts';
@@ -17,5 +18,6 @@ export function createApp(deps: AppDeps): Router {
   registerCrossSprintApi(router, deps);
   registerCrossSprintPageRoutes(router, deps);
   registerPlaytestRoutes(router, deps);
+  registerGlabBypassRoutes(router, deps);
   return router;
 }

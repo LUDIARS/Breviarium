@@ -2,9 +2,10 @@
 /**
  * Who the entrance admitted the request as (spec/feature/web-entrance.md):
  * `local` = the service's own loopback authority without forwarding headers (all operations);
- * `viewer` = a verified Cloudflare Access request (GET / HEAD only).
+ * `viewer` = a verified Cloudflare Access request (GET / HEAD only);
+ * `guest` = the GLab bypass: a public request without a JWT, GET / HEAD under `/glab` only.
  */
-export type AccessLevel = 'local' | 'viewer';
+export type AccessLevel = 'local' | 'viewer' | 'guest';
 
 /** Transport-neutral request/response so routes can be exercised without opening a socket. */
 export interface HttpRequest {

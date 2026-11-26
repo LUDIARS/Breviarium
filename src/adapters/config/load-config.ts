@@ -1,6 +1,7 @@
 // @implements SPEC-br-architecture
 import { isAbsolute } from 'node:path';
 import { type CloudflareAccessConfig, CloudflareAccessConfigError, readCloudflareAccessConfig } from './cloudflare-access-config.ts';
+import { type GlabBypassConfig, GlabBypassConfigError, readGlabBypassConfig } from './glab-bypass-config.ts';
 import { PublicOriginError } from './public-origin.ts';
 import { readServiceLinks, type ServiceLinkConfig, ServiceLinkError } from './service-links-config.ts';
 import { SourceUrlError, resolveSourceUrl } from './source-urls.ts';
@@ -42,6 +43,8 @@ export interface BreviariumConfig {
   readonly access: WebAccess;
   /** Access application the public entrance verifies against; absent = public requests get 503. */
   readonly cloudflareAccess?: CloudflareAccessConfig;
+  /** The GLab bypass entrance (`/glab` without an Access JWT); absent = disabled (the default). */
+  readonly glabBypass?: GlabBypassConfig;
   /** Links to Praeforma / Anatomia / Actio: topology URLs for loopback users, public URLs for Access viewers. */
   readonly serviceLinks: ServiceLinkConfig;
 }
@@ -113,6 +116,7 @@ function asConfigError<T>(read: () => T): T {
       error instanceof WebAccessError ||
       error instanceof PublicOriginError ||
       error instanceof CloudflareAccessConfigError ||
+      error instanceof GlabBypassConfigError ||
       error instanceof ServiceLinkError
     ) {
       throw new ConfigError(error.message);
@@ -138,6 +142,7 @@ export function loadConfig(env: Env): BreviariumConfig {
   const anatomiaCliPath = optionalAbsolutePath(env, 'BREVIARIUM_ANATOMIA_CLI');
   const revisorCliPath = optionalAbsolutePath(env, 'BREVIARIUM_REVISOR_CLI');
   const cloudflareAccess = asConfigError(() => readCloudflareAccessConfig(env));
+  const glabBypass = asConfigError(() => readGlabBypassConfig(env));
   return {
     dataDir: required(env, 'BREVIARIUM_DATA_DIR'),
     host: loopbackHost(env),
@@ -158,6 +163,7 @@ export function loadConfig(env: Env): BreviariumConfig {
     snapshotMaxAgeHours: integer(env, 'BREVIARIUM_SNAPSHOT_MAX_AGE_HOURS', 1, 24 * 365, CONFIG_DEFAULTS.snapshotMaxAgeHours),
     access: asConfigError(() => buildWebAccess(port, env['LUDIARS_ALLOWED_HOSTS'], env['BREVIARIUM_VIEWER_ORIGINS'], env['BREVIARIUM_PUBLIC_URL'])),
     ...(cloudflareAccess ? { cloudflareAccess } : {}),
+    ...(glabBypass ? { glabBypass } : {}),
     serviceLinks: asConfigError(() => readServiceLinks(env)),
   };
 }

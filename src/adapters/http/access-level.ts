@@ -7,7 +7,7 @@ export type Admission = { readonly level: AccessLevel } | { readonly refusal: Ht
 
 const VIEWER_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 
-/** `local` may do everything; a Cloudflare Access `viewer` may only read. */
+/** `local` may do everything; a Cloudflare Access `viewer` and a GLab bypass `guest` may only read. */
 export function allowsMethod(level: AccessLevel, method: string): boolean {
   return level === 'local' || VIEWER_METHODS.has(method.toUpperCase());
 }

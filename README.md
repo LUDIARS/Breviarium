@@ -60,7 +60,8 @@ npm test                    # node --test "tests/**/*.test.ts"
 | `BREVIARIUM_PUBLIC_URL` | ✓ (catalog) | 未設定 | 公開 HTTPS origin (`https://br${DOMAIN_ROOT}`、`frontend_url` と同じ anchor)。path・末尾 `/`・credentials は起動エラー |
 | `BREVIARIUM_CF_ACCESS_TEAM_DOMAIN` | | 未設定 | Cloudflare Access の team (`<team>.cloudflareaccess.com`、スキームなし)。AUD と両方そろえる |
 | `BREVIARIUM_CF_ACCESS_AUD` | | 未設定 | Breviarium 用 Access application の AUD (64 桁 hex) |
-| `EXCUBITOR_SERVICE_CONFIG_JSON` | | — | Excubitor のサービス設定。`cloudflareAccess.{teamDomain,audience}` を読む (上の 2 env が優先) |
+| `EXCUBITOR_SERVICE_CONFIG_JSON` | | — | Excubitor のサービス設定。`cloudflareAccess.{teamDomain,audience}` (上の 2 env が優先) と `glabBypass.crossSprint` (下の env が優先) を読む |
+| `BREVIARIUM_GLAB_BYPASS_SPRINT` | | 未設定 (無効) | GLab 公開 (Access なしの暫定閲覧経路 `/glab`) で見せる横断スプリントの code (`GLab`)。未設定なら `/glab` は存在しない。[web-entrance「GLab 公開」](spec/feature/web-entrance.md#glab-bypass) |
 | `BREVIARIUM_VIEWER_ORIGINS` | | — | 追加で許す Origin (完全一致、カンマ区切り) |
 
 URL・CLI パス未設定、binding 未登録のソースは「未接続」になり、推測で URL・CLI・プロジェクトを当てない。
@@ -114,6 +115,36 @@ Breviarium は loopback (`127.0.0.1:4370`) だけで待ち受ける。Internal �
 
 **公開をやめる (復旧)**: `BREVIARIUM_PUBLIC_URL` と Access の設定を外して再起動すれば loopback のみに戻る
 (loopback 以外の要求は 503)。CF 側で tunnel の public hostname を外せば外部からの経路自体がなくなる。
+
+### GLab 公開 (Access なしの暫定閲覧経路 `/glab`)
+
+Cernere 認証 / GLAB-Hub が正式に運用に入るまでの暫定経路。GLab 横断スプリントとその `related` のプロジェクトだけを、
+Access のログインなしで閲覧のみで見せる。仕様は [web-entrance「GLab 公開」](spec/feature/web-entrance.md#glab-bypass)。
+**CF 側の設定は人間が行う**。
+
+1. **Br 側で有効化**: Excubitor の `breviarium` のサービス設定に `{ "glabBypass": { "crossSprint": "GLab" } }` を足す
+   (既存の `cloudflareAccess` と同じ JSON に並べる)。または `BREVIARIUM_GLAB_BYPASS_SPRINT=GLab`。Excubitor から再起動し、
+   `GET http://127.0.0.1:4370/health` の `access.glabBypass` が `enabled` になったことを確かめる。
+2. **ローカルで見え方を確認**: `http://127.0.0.1:4370/glab` を開く (公開時と同じ「閲覧のみ (GLab 公開)」の表示になる)。
+   関連のうち **区分 (classification) が public のプロジェクトだけ** が並び、internal と CountryRoad (`Crd`) が無いことを確かめる。
+   見せたいプロジェクトは、登録の編集で区分を public にする (区分の変更は公開範囲の変更になる)。
+3. **CF に Bypass ポリシー**: Zero Trust → Access → Applications で、`br.<domain>` の **path `glab`** だけを対象にした
+   self-hosted application を追加し、Action = **Bypass**・Include = Everyone のポリシーを付ける。
+   既存の `br.<domain>` 全体の application (Allow) は変えない。サイト全体・`/api` などを Bypass にしない。
+4. **実 CF 経由の確認** (Access にログインしていないブラウザ / シークレットウィンドウで):
+   - `https://br.<domain>/glab` が開き、ヘッダーに「閲覧のみ (GLab 公開)」、public の関連だけが出て、フォーム・更新ボタンが無い。
+   - public の関連のプロジェクトページが開く。internal (`/glab/projects/Cr` など) と `/glab/projects/Crd` は 404。
+   - `https://br.<domain>/`・`/cross-sprints/GLab`・`/api/cross-sprints`・`/projects/Cr/summary.md` は従来どおり
+     Access のログインを求める (Bypass されていない)。
+
+| 応答 (`/glab` 配下) | 意味 |
+|---|---|
+| 200 | GLab 公開の画面 |
+| 404 | `related` 外・internal・未登録のプロジェクト、または指定の横断スプリントが未登録 |
+| 403 `cloudflare_access_required` | GLab 公開が無効 (手順 1)、または書き込みメソッド |
+| 403 `cloudflare_access_invalid` | JWT 付きで不正 (JWT がある要求は guest にしない) |
+
+**GLab 公開をやめる**: 手順 1 の設定を消して再起動 → CF の `/glab` application (Bypass) を削除。
 
 ## 画面
 

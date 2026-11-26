@@ -6,13 +6,24 @@ import { STYLE } from './styles.ts';
 /** Shown in the header of every page a Cloudflare Access viewer receives. */
 export const VIEWER_LABEL = '閲覧のみ (Cloudflare Access)';
 
-export function page(title: string, body: string, level: AccessLevel): string {
+/** Shown in the header of every GLab bypass page (spec/feature/web-entrance.md「GLab 公開」). */
+export const GUEST_LABEL = '閲覧のみ (GLab 公開)';
+
+/** A guest can open nothing outside `/glab`, so its header links there only. */
+function topbar(level: AccessLevel): string {
+  if (level === 'guest') {
+    return `<a href="/glab">Breviarium — GLab</a><nav class="menu" aria-label="メニュー"><a href="/glab">GLab</a></nav><span class="badge">${esc(GUEST_LABEL)}</span>`;
+  }
   const viewer = level === 'viewer' ? `<span class="badge">${esc(VIEWER_LABEL)}</span>` : '';
+  return `<a href="/">Breviarium — プロジェクト総覧</a><nav class="menu" aria-label="メニュー"><a href="/">プロジェクト</a><a href="/cross-sprints">横断スプリント</a></nav>${viewer}`;
+}
+
+export function page(title: string, body: string, level: AccessLevel): string {
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><style>${STYLE}</style></head>
 <body><a class="skip-link" href="#main">本文へ移動</a>
-<header class="topbar"><a href="/">Breviarium — プロジェクト総覧</a><nav class="menu" aria-label="メニュー"><a href="/">プロジェクト</a><a href="/cross-sprints">横断スプリント</a></nav>${viewer}<span class="muted small">表示はキャッシュ (スナップショット) から</span></header>
+<header class="topbar">${topbar(level)}<span class="muted small">表示はキャッシュ (スナップショット) から</span></header>
 <main id="main">${body}</main></body></html>`;
 }
 

@@ -4,7 +4,7 @@ import type { ContractOf } from './contract-types.ts';
 
 /**
  * C-13: health reports liveness only, follows each source's (including the two CLIs') and
- * Cloudflare Access's configuration, and exposes no URL, path, Access team or AUD.
+ * Cloudflare Access's and the GLab bypass's configuration, and exposes no URL, path, Access team or AUD.
  */
 export default {
   post: (report, config) => {
@@ -20,6 +20,7 @@ export default {
       [config.cloudflareAccess, report.access.cloudflareAccess],
     ];
     for (const [value, state] of pairs) if (state !== (value ? 'configured' : 'not_connected')) return 'capability state does not follow its configuration';
+    if (report.access.glabBypass !== (config.glabBypass ? 'enabled' : 'disabled')) return 'GLab bypass state does not follow its configuration';
     const text = JSON.stringify(report);
     const hidden = [
       config.praeformaUrl,

@@ -5,6 +5,7 @@ import type { RegistryDeps } from '../../registry/application/registry-use-cases
 import type { Result } from '../../shared/result.ts';
 import type { OverviewDeps } from '../../snapshots/application/project-overview.ts';
 import type { RefreshReport } from '../../snapshots/application/refresh-use-case.ts';
+import type { GlabBypassConfig } from '../config/glab-bypass-config.ts';
 import type { ServiceLinkConfig } from '../config/service-links-config.ts';
 
 export type RefreshFn = (code: string, requested?: readonly string[]) => Promise<Result<RefreshReport>>;
@@ -23,4 +24,6 @@ export interface AppDeps {
   readonly links?: ServiceLinkConfig;
   /** The AI playtest triage (local only); absent = no playtest pages or section. */
   readonly playtests?: PlaytestDeps;
+  /** The GLab bypass pages under `/glab`; absent = disabled, the routes do not exist. */
+  readonly glabBypass?: GlabBypassConfig;
 }

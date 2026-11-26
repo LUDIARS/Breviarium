@@ -63,10 +63,17 @@ async function main(): Promise<void> {
     crossSprints: { crossSprints, projects, snapshots, clock: systemClock },
     links: config.serviceLinks,
     playtests,
+    ...(config.glabBypass ? { glabBypass: config.glabBypass } : {}),
   };
   const router = registerHealthRoute(createApp(deps), describeHealth(config, systemClock.now()));
   const verifier = config.cloudflareAccess ? createAccessTokenVerifier(config.cloudflareAccess, createJwksFetcher(config.cloudflareAccess, fetch)) : undefined;
-  const server = createNodeServer(router, config.access, verifier, (error) => log(`request failed: ${error instanceof Error ? error.stack : String(error)}`));
+  const server = createNodeServer(
+    router,
+    config.access,
+    verifier,
+    (error) => log(`request failed: ${error instanceof Error ? error.stack : String(error)}`),
+    config.glabBypass !== undefined,
+  );
   const scheduler = startRefreshScheduler(config.refreshIntervalSec, projects, refresh, (error) =>
     log(`periodic refresh: ${error instanceof Error ? error.message : String(error)}`),
   );
@@ -77,7 +84,8 @@ async function main(): Promise<void> {
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
   server.listen(config.port, config.host, () => {
-    const entrance = verifier ? 'Cloudflare Access configured' : 'Cloudflare Access not configured, public requests get 503';
+    const access = verifier ? 'Cloudflare Access configured' : 'Cloudflare Access not configured, public requests get 503';
+    const entrance = `${access}; GLab bypass ${config.glabBypass ? 'enabled (/glab without a JWT)' : 'disabled'}`;
     log(`listening on http://${config.host}:${config.port} (periodic refresh ${scheduler ? `every ${config.refreshIntervalSec}s` : 'disabled'}; ${entrance})`);
   });
 }

@@ -36,7 +36,10 @@ export function serviceLinks(project: Project, bases: ServiceLinkBases): Service
   });
 }
 
-/** Loopback users get the topology URLs, Access viewers the public ones; without configuration there are no links. */
+/**
+ * Loopback users get the topology URLs, Access viewers the public ones; a GLab guest and an unconfigured
+ * service get no links (the linked services sit behind Access, a guest could not open them).
+ */
 export function linkBasesFor(config: ServiceLinkConfig | undefined, level: AccessLevel): ServiceLinkBases {
-  return config ? config[level] : {};
+  return config && level !== 'guest' ? config[level] : {};
 }
